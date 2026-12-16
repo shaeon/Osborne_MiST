@@ -1,0 +1,19 @@
+# Ficheros comunes a las placas tipo MiST (mist/<placa>/). El PLL y el .sdc
+# los pone el proyecto de cada placa.
+set_global_assignment -name QIP_FILE [file join $::quartus(qip_path) mist-modules/mist.qip]
+
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) ../rtl/T80/T80_Pack.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) ../rtl/T80/T80_ALU.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) ../rtl/T80/T80_MCode.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) ../rtl/T80/T80_Reg.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) ../rtl/T80/T80.vhd]
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) ../rtl/T80/T80s.vhd]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ../rtl/pia6821.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ../rtl/acia6850.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ../rtl/osb_keyboard.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ../rtl/wd1793.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ../rtl/osborne1.sv]
+
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/osborne_mist_top.sv]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/osb_sdram.v]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/osb_ps2.v]

@@ -1,0 +1,8 @@
+`verilator_config
+// Lo que lee sim/tb.cpp compilado con -DEXT, además de ../../sim/pub.vlt
+public_flat_rw -module "osborne1" -var "vshadow"
+public_flat_rw -module "sdram_model" -var "mem"
+public_flat_rw -module "sdram_model" -var "errores"
+public_flat_rw -module "sdram_model" -var "ref_count"
+public_flat_rw -module "osb_ext" -var "nrd"
+public_flat_rw -module "osb_ext" -var "nwt"
