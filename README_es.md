@@ -261,6 +261,17 @@ MiSTer. Sus RBF se llaman `Osborne_AAAAMMDD_ch96.rbf`, con el sufijo al
 final como los demás cores de la Chameleon96. Los detalles están en su
 `README_ch96.md`.
 
+## MiST, SiDi, SiDi128, Calypso y Poseidon
+
+La versión para las placas tipo MiST está en
+[shaeon/Osborne_MiST](https://github.com/shaeon/Osborne_MiST), que también
+se sincroniza sola con este cada noche. La máquina es la misma: en MiST, SiDi
+y Calypso no caben los 64 KB de RAM en block RAM y van a la SDRAM, con
+`osborne1` instanciado con `EXT_RAM = 1` (con `EXT_RAM = 0`, lo de aquí, no
+cambia nada). Sus RBF se llaman `Osborne_AAAAMMDD_<placa>.rbf` (`mist`,
+`sidi`, `sidi128`, `calypso`, `poseidon`). Los detalles están en su
+`README_mist.md`.
+
 ## Compilación
 
 Abre `Osborne.qpf` en Quartus Prime Lite 17.0 y compila. Resultado con 17.0.2:

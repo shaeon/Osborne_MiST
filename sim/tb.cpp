@@ -1,5 +1,15 @@
+#ifdef EXT
+// RAM principal en SDRAM (MiST, SiDi y Calypso): lo compila mist/sim/build_ext.sh
+// del repositorio shaeon/Osborne_MiST
+#include "Vosb_ext.h"
+#include "Vosb_ext___024root.h"
+#define Vosborne1 Vosb_ext
+#define OSB(x) osb_ext__DOT__osborne1__DOT__##x
+#else
 #include "Vosborne1.h"
 #include "Vosborne1___024root.h"
+#define OSB(x) osborne1__DOT__##x
+#endif
 #include "verilated.h"
 #include "verilated_save.h"
 #include <cstdio>
@@ -48,25 +58,25 @@ static int trace=0; static int rd_pend=0; static int rd_addr=0; static int old_m
 static void do_trace() {
     if(!trace) return;
     auto r=top->rootp;
-    if (r->osborne1__DOT__cs_fdc && r->osborne1__DOT__mem_wr_stb)
-        printf("%.6f FDC W %d <= %02X  pa=%02X pb=%02X\n", clk_cnt/31948800.0, r->osborne1__DOT__addr&3, r->osborne1__DOT__cpu_dout, r->osborne1__DOT__vpia_pa, r->osborne1__DOT__vpia_pb);
-    { static int na=0; static int ordrf=0; int rd=r->osborne1__DOT__acia__DOT__rdrf; if(rd!=ordrf){ordrf=rd; printf("%.6f ACIA RDRF=%d\n", clk_cnt/31948800.0, rd);} 
-      if (r->osborne1__DOT__cs_acia && (r->osborne1__DOT__mem_wr_stb) && na++<200) printf("%.6f ACIA W %d <= %02X\n", clk_cnt/31948800.0, r->osborne1__DOT__addr&1, r->osborne1__DOT__cpu_dout);
-      static int nr=0; if (r->osborne1__DOT__cs_acia && r->osborne1__DOT__mem_rd_stb && clk_cnt>31948800.0*7.95 && nr++<60) printf("%.6f ACIA R %d A=%04X\n", clk_cnt/31948800.0, r->osborne1__DOT__addr&1, r->osborne1__DOT__addr); }
-    { static int ns=0; if (r->osborne1__DOT__cs_spac && r->osborne1__DOT__mem_wr_stb && ns++<50) printf("%.6f SPAC W <= %02X\n", clk_cnt/31948800.0, r->osborne1__DOT__cpu_dout);
-      static int ns2=0; if (r->osborne1__DOT__cs_spac && r->osborne1__DOT__mem_rd_stb && ns2++<20) printf("%.6f SPAC R\n", clk_cnt/31948800.0); }
+    if (r->OSB(cs_fdc) && r->OSB(mem_wr_stb))
+        printf("%.6f FDC W %d <= %02X  pa=%02X pb=%02X\n", clk_cnt/31948800.0, r->OSB(addr)&3, r->OSB(cpu_dout), r->OSB(vpia_pa), r->OSB(vpia_pb));
+    { static int na=0; static int ordrf=0; int rd=r->OSB(acia__DOT__rdrf); if(rd!=ordrf){ordrf=rd; printf("%.6f ACIA RDRF=%d\n", clk_cnt/31948800.0, rd);} 
+      if (r->OSB(cs_acia) && (r->OSB(mem_wr_stb)) && na++<200) printf("%.6f ACIA W %d <= %02X\n", clk_cnt/31948800.0, r->OSB(addr)&1, r->OSB(cpu_dout));
+      static int nr=0; if (r->OSB(cs_acia) && r->OSB(mem_rd_stb) && clk_cnt>31948800.0*7.95 && nr++<60) printf("%.6f ACIA R %d A=%04X\n", clk_cnt/31948800.0, r->OSB(addr)&1, r->OSB(addr)); }
+    { static int ns=0; if (r->OSB(cs_spac) && r->OSB(mem_wr_stb) && ns++<50) printf("%.6f SPAC W <= %02X\n", clk_cnt/31948800.0, r->OSB(cpu_dout));
+      static int ns2=0; if (r->OSB(cs_spac) && r->OSB(mem_rd_stb) && ns2++<20) printf("%.6f SPAC R\n", clk_cnt/31948800.0); }
     static int lastdin=0; static int oldrom=-1; static int nio=0, nint=0;
-    if (r->osborne1__DOT__io_wr_stb && (r->osborne1__DOT__addr&2)==0 && nio++<40) printf("%.6f IO W %04X <= %02X\n", clk_cnt/31948800.0, r->osborne1__DOT__addr, r->osborne1__DOT__cpu_dout);
-    if (r->osborne1__DOT__inta_stb && nint++<10) printf("%.6f INTA rom=%d ub4a=%d\n", clk_cnt/31948800.0, r->osborne1__DOT__rom_mode, r->osborne1__DOT__ub4a);
-    if (r->osborne1__DOT__rom_mode != oldrom) { oldrom=r->osborne1__DOT__rom_mode; static int nr=0; if(nr++<40) printf("%.6f ROMMODE=%d A=%04X\n", clk_cnt/31948800.0, oldrom, r->osborne1__DOT__addr); }
-    if (r->osborne1__DOT__cs_fdc && r->osborne1__DOT__mem_rd_stb) { rd_pend=1; rd_addr=r->osborne1__DOT__addr&3; }
-    if (rd_pend && r->osborne1__DOT__mem_rd) lastdin=r->osborne1__DOT__cpu_din;
-    if (rd_pend && !r->osborne1__DOT__mem_rd) { rd_pend=0; if(trace>1 || rd_addr!=3) printf("%.6f FDC R %d => %02X\n", clk_cnt/31948800.0, rd_addr, lastdin); }
+    if (r->OSB(io_wr_stb) && (r->OSB(addr)&2)==0 && nio++<40) printf("%.6f IO W %04X <= %02X\n", clk_cnt/31948800.0, r->OSB(addr), r->OSB(cpu_dout));
+    if (r->OSB(inta_stb) && nint++<10) printf("%.6f INTA rom=%d ub4a=%d\n", clk_cnt/31948800.0, r->OSB(rom_mode), r->OSB(ub4a));
+    if (r->OSB(rom_mode) != oldrom) { oldrom=r->OSB(rom_mode); static int nr=0; if(nr++<40) printf("%.6f ROMMODE=%d A=%04X\n", clk_cnt/31948800.0, oldrom, r->OSB(addr)); }
+    if (r->OSB(cs_fdc) && r->OSB(mem_rd_stb)) { rd_pend=1; rd_addr=r->OSB(addr)&3; }
+    if (rd_pend && r->OSB(mem_rd)) lastdin=r->OSB(cpu_din);
+    if (rd_pend && !r->OSB(mem_rd)) { rd_pend=0; if(trace>1 || rd_addr!=3) printf("%.6f FDC R %d => %02X\n", clk_cnt/31948800.0, rd_addr, lastdin); }
 }
 static double ftrace_from=1e9, ftrace_to=0; static FILE *ff=nullptr;
 static void sd_service() {
     do_trace();
-    { double t=clk_cnt/31948800.0; if (t>=ftrace_from && t<ftrace_to && top->rootp->osborne1__DOT__fetch_stb) { if(!ff) ff=fopen("fetch.txt","w"); fprintf(ff,"%04X %d\n", top->rootp->osborne1__DOT__addr, top->rootp->osborne1__DOT__rom_mode);} }
+    { double t=clk_cnt/31948800.0; if (t>=ftrace_from && t<ftrace_to && top->rootp->OSB(fetch_stb)) { if(!ff) ff=fopen("fetch.txt","w"); fprintf(ff,"%04X %d\n", top->rootp->OSB(addr), top->rootp->OSB(rom_mode));} }
     for (int d=0; d<2; d++) {
         switch (sd_state[d]) {
         case 0:
@@ -95,29 +105,37 @@ static void sd_service() {
     }
 }
 
+static int ram_rd(int a) {
+#ifdef EXT
+    return (top->rootp->osb_ext__DOT__model__DOT__mem[a>>1] >> ((a&1)*8)) & 0xFF;
+#else
+    return top->rootp->OSB(int_ram__DOT__ram)[a];
+#endif
+}
+
 static void dump_text() {
     auto r = top->rootp;
-    int sy = r->osborne1__DOT__scroll_y;
-    int pa = r->osborne1__DOT__video_pia__DOT__ora;
+    int sy = r->OSB(scroll_y);
+    int pa = r->OSB(video_pia__DOT__ora);
     int col0 = ((pa>>1)+0x0B)&0x7f;
     int w=52;
-    if (r->osborne1__DOT__sp_hires) { w=104; col0=(((pa>>1)&0x60)+(r->osborne1__DOT__sp_hcleft?0x09:0x01)+0x17)&0x7f; }
-    printf("---- screen (scroll_y=%d col0=%d rom_mode=%d cols=%d) ----\n", sy, col0, r->osborne1__DOT__rom_mode, w);
+    if (r->OSB(sp_hires)) { w=104; col0=(((pa>>1)&0x60)+(r->OSB(sp_hcleft)?0x09:0x01)+0x17)&0x7f; }
+    printf("---- screen (scroll_y=%d col0=%d rom_mode=%d cols=%d) ----\n", sy, col0, r->OSB(rom_mode), w);
     for (int y=0;y<24;y++){
         char line[110]; int row=((sy+y)&31)<<7;
-        for (int x=0;x<w;x++){ int c=r->osborne1__DOT__ram[0xF000|row|((col0+x)&0x7f)]&0x7f; line[x]=(c>=32&&c<127)?c:(c?'#':' ');}
+        for (int x=0;x<w;x++){ int c=ram_rd(0xF000|row|((col0+x)&0x7f))&0x7f; line[x]=(c>=32&&c<127)?c:(c?'#':' ');}
         line[w]=0; printf("|%s|\n",line);
     }
 }
 
 // ---- terminal serie virtual ----
 static int ser_bitclk() { // ciclos de clk_sys por bit segun puente 0 y divisor de la ACIA
-    int cr = top->rootp->osborne1__DOT__acia__DOT__cr;
+    int cr = top->rootp->OSB(acia__DOT__cr);
     int div = (cr&3)==0 ? 1 : (cr&3)==1 ? 16 : 64;
     return 1664*div;
 }
 static void ser_frame_fmt(int &bits, int &par, int &odd, int &stops) {
-    int w=(top->rootp->osborne1__DOT__acia__DOT__cr>>2)&7;
+    int w=(top->rootp->OSB(acia__DOT__cr)>>2)&7;
     static const int B[8]={7,7,7,7,8,8,8,8}, P[8]={1,1,1,1,0,0,1,1}, O[8]={0,1,0,1,0,0,0,1}, S[8]={2,2,1,1,2,1,1,1};
     bits=B[w]; par=P[w]; odd=O[w]; stops=S[w];
 }
@@ -203,7 +221,7 @@ int main(int argc, char **argv) {
     auto sc=[&](char ch)->int{ const char*k="abcdefghijklmnopqrstuvwxyz"; static int t[26]={0x1C,0x32,0x21,0x23,0x24,0x2B,0x34,0x33,0x43,0x3B,0x42,0x4B,0x3A,0x31,0x44,0x4D,0x15,0x2D,0x1B,0x2C,0x3C,0x2A,0x1D,0x22,0x35,0x1A};
         if(ch>='a'&&ch<='z') return t[ch-'a']; if(ch>='A'&&ch<='Z') return t[ch-'A'];
         static int dg[10]={0x45,0x16,0x1E,0x26,0x25,0x2E,0x36,0x3D,0x3E,0x46}; if(ch>='0'&&ch<='9') return dg[ch-'0'];
-        if(ch=='\n') return 0x5A; if(ch==' ') return 0x29; if(ch=='.') return 0x49; if(ch==':') return 0x4C; if(ch=='\x1b') return 0x76; if(ch=='=') return 0x55; return 0x29; };
+        if(ch=='\n') return 0x5A; if(ch==' ') return 0x29; if(ch=='.') return 0x49; if(ch==':') return 0x4C; if(ch=='\x1b') return 0x76; if(ch=='=') return 0x55; if(ch==',') return 0x41; return 0x29; };
     while (clk_cnt < end) {
         tick(); sd_service(); ser_tx_monitor(); ser_rx_driver();
         double t = clk_cnt/clk;
@@ -222,10 +240,20 @@ int main(int argc, char **argv) {
         if (rep!=last_report) { last_report=rep; }
     }
     dump_text();
-    { FILE*f=fopen("ram.bin","wb"); for(int i=0;i<65536;i++) fputc(top->rootp->osborne1__DOT__ram[i],f); fclose(f);}
+    { FILE*f=fopen("ram.bin","wb"); for(int i=0;i<65536;i++) fputc(ram_rd(i),f); fclose(f);}
     save_frame("frame.pgm");
     printf("---- serie TX ----\n%s\n------------------\n", ser_out.c_str());
     printf("frames=%d PC=%04x\n", frames, 0);
+#ifdef EXT
+    {
+        // La copia de vídeo (block RAM) tiene que ser igual que F000-FFFF en la SDRAM
+        auto r=top->rootp; int dif=0;
+        for (int i=0;i<4096;i++) if (r->OSB(ext_ram__DOT__vshadow)[i] != ram_rd(0xF000+i)) dif++;
+        printf("SDRAM: errores de protocolo=%d  escrituras solapadas=%d  ciclos con WAIT=%u (%.2f%%)  copia de video distinta=%d  refrescos=%d  lecturas=%u paradas de la CPU=%u\n",
+            (int)r->osb_ext__DOT__model__DOT__errores, (int)top->overflows, (unsigned)top->waits,
+            100.0*top->waits/clk_cnt, dif, (int)r->osb_ext__DOT__model__DOT__ref_count, (unsigned)r->osb_ext__DOT__nrd, (unsigned)r->osb_ext__DOT__nwt);
+    }
+#endif
     for (int d=0;d<2;d++) if(img[d].size()){ std::string o=imgname[d]+".out"; FILE*f=fopen(o.c_str(),"wb"); fwrite(img[d].data(),1,img[d].size(),f); fclose(f);}    
     if (!save_fn.empty()) { VerilatedSave os; os.open(save_fn.c_str()); os << *top; uint64_t c=clk_cnt; os.write(&c,sizeof(c)); os.write(&ps2_toggle,sizeof(ps2_toggle)); os.close(); }
     delete top; return 0;

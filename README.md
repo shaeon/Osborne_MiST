@@ -74,6 +74,15 @@ It follows this repository automatically: only the board wrapper and the MiSTer
 framework differ, the machine is the same. Its RBF files are named
 `Osborne_YYYYMMDD_ch96.rbf`.
 
+## MiST, SiDi, SiDi128, Calypso and Poseidon
+
+The version for the MiST-style boards lives in
+[shaeon/Osborne_MiST](https://github.com/shaeon/Osborne_MiST), which also
+follows this repository automatically. On MiST, SiDi and Calypso the 64 KB of
+main RAM do not fit in block RAM and go to the SDRAM (`osborne1` with
+`EXT_RAM = 1`); the machine is otherwise the same. Its RBF files are named
+`Osborne_YYYYMMDD_<board>.rbf`.
+
 ## Building
 
 Open `Osborne.qpf` in Quartus Prime Lite 17.0, or let GitHub Actions build it:

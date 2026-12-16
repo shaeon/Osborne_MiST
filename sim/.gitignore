@@ -10,3 +10,4 @@ fetch.txt
 *.sav
 ram.bin
 out*.txt
+obj_ext/

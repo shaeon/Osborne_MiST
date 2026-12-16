@@ -18,7 +18,14 @@
 // E/S (solo A1:A0): OUT 0 = modo ROM, OUT 1 = modo RAM, OUT 2 = BIT 9 on, OUT 3 = BIT 9 off
 // Interrupciones en IM 2: vectores F0 (PIA IEEE), F8 (PIA vídeo), FC (ACIA)
 
-module osborne1
+module osborne1 #(
+	// 0: RAM principal de 64 KB en block RAM (MiSTer, Chameleon96, Poseidon,
+	//    SiDi128).
+	// 1: RAM principal fuera, por el puerto ext_* (SDRAM en MiST, SiDi y
+	//    Calypso, que no tienen block RAM para 64 KB). El vídeo lee entonces
+	//    de una copia de F000-FFFF en block RAM que se escribe a la vez.
+	parameter EXT_RAM = 0
+)
 (
 	input         clk_sys,
 	input         clk_vid,       // 2 x clk_sys, mismo PLL
@@ -63,7 +70,22 @@ module osborne1
 	output  [7:0] sd_buff_din[2],
 	input         sd_buff_wr,
 
-	output  [1:0] fdd_led
+	output  [1:0] fdd_led,
+
+	// RAM principal externa (solo con EXT_RAM = 1). Interfaz del puerto B
+	// del controlador de SDRAM: ext_rd/ext_wr son pulsos de un ciclo que solo
+	// se dan con ext_free a 1, y ext_ack marca el final (dato listo en las
+	// lecturas). Con EXT_RAM = 0 las entradas no se usan.
+	output reg [15:0] ext_addr,
+	output reg  [7:0] ext_din,
+	output reg        ext_rd,
+	output reg        ext_wr,
+	input       [7:0] ext_dout,
+	input             ext_ack,
+	input             ext_free,
+
+	// depuración/simulación: la petición de escritura llegó con otra sin servir
+	output reg        ext_overflow
 );
 
 //////////////////////////////////////////////////////////////////
@@ -88,7 +110,7 @@ T80s cpu  // Mode 0 (Z80), T2Write 1, IOWait 1 (valores por defecto)
 	.RESET_n(~reset),
 	.CLK(clk_sys),
 	.CEN(cpu_ce),
-	.WAIT_n(1'b1),
+	.WAIT_n(wait_n),
 	.INT_n(int_n),
 	.NMI_n(nmi_n),
 	.BUSRQ_n(1'b1),
@@ -106,6 +128,7 @@ T80s cpu  // Mode 0 (Z80), T2Write 1, IOWait 1 (valores por defecto)
 );
 
 wire mem_rd  = ~mreq_n & ~rd_n & rfsh_n;
+wire wait_n;
 wire mem_wr  = ~mreq_n & ~wr_n;
 wire fetch   = ~m1_n & ~mreq_n;
 wire inta    = ~m1_n & ~iorq_n;
@@ -194,17 +217,118 @@ always @(posedge clk_sys) bios_q <= bios[addr[11:0]];
 reg [7:0] chargen[2048];
 initial $readmemh("rom/osborne1_char.hex", chargen);
 
-// RAM principal 64 KB, puerto B para vídeo
-reg  [7:0] ram[65536];
-reg  [7:0] ram_q;
 reg [15:0] vaddr;
 reg  [7:0] vram_q;
+wire [7:0] ram_q;
 
-always @(posedge clk_sys) begin
-	if(mem_wr & sel_ram) ram[addr] <= cpu_dout;
-	ram_q <= ram[addr];
+generate
+if(EXT_RAM == 0) begin : int_ram
+	// RAM principal 64 KB, puerto B para vídeo
+	reg  [7:0] ram[65536];
+	reg  [7:0] ram_rq;
+	always @(posedge clk_sys) begin
+		if(mem_wr & sel_ram) ram[addr] <= cpu_dout;
+		ram_rq <= ram[addr];
+	end
+	always @(posedge clk_vid) vram_q <= ram[vaddr];
+	assign ram_q  = ram_rq;
+	assign wait_n = 1'b1;
+
+	always @(posedge clk_sys) begin
+		ext_rd <= 0;
+		ext_wr <= 0;
+		ext_overflow <= 0;
+	end
 end
-always @(posedge clk_vid) vram_q <= ram[vaddr];
+else begin : ext_ram
+	// Copia de la memoria de vídeo (F000-FFFF) para el generador de vídeo.
+	// Se escribe con cada escritura de la CPU en la RAM de esa zona; la RAM
+	// de verdad está fuera.
+	reg  [7:0] vshadow[4096];
+	always @(posedge clk_sys) if(mem_wr & sel_ram & (addr[15:12] == 4'hF)) vshadow[addr[11:0]] <= cpu_dout;
+	always @(posedge clk_vid) vram_q <= vshadow[vaddr[11:0]];
+
+	// Peticiones a la SDRAM. La lectura se pide en cuanto la CPU pone una
+	// dirección nueva en el bus (principio de T1), sin esperar a MREQ/RD, que
+	// el T80 activa un semiciclo de CPU más tarde: así el dato suele estar
+	// antes de que la CPU mire WAIT al final de T2 y casi nunca hay espera.
+	// Se lee siempre, aunque el ciclo acabe siendo de la ROM, de periféricos
+	// o una escritura: el paso a modo ROM se decide en el mismo ciclo M1 en
+	// que empieza la lectura, y lo que no se use se tira. La CPU espera
+	// (WAIT) hasta tener el dato de su dirección.
+	// Las escrituras no esperan: se dejan en una cola de una entrada y salen
+	// antes que cualquier lectura posterior. Una escritura invalida el dato
+	// leído (y el de la lectura en curso, si la hay), de modo que una lectura
+	// de la misma dirección después vuelve a la SDRAM.
+	reg        wq_v, rq_v, busy, busy_wr, stale, rd_v;
+	reg [15:0] wq_a, rq_a, busy_a, rd_a, last_a;
+	reg  [7:0] wq_d, rd_q;
+
+	wire rd_hit   = rd_v & (rd_a == addr);
+	wire rd_cover = (rq_v & (rq_a == addr)) | (busy & ~busy_wr & ~stale & (busy_a == addr));
+	wire new_addr = (addr != last_a) & rfsh_n;
+
+	always @(posedge clk_sys) begin
+		ext_rd <= 0;
+		ext_wr <= 0;
+		ext_overflow <= 0;
+		last_a <= addr;
+
+		if(reset) begin
+			{wq_v, rq_v, busy, busy_wr, stale, rd_v} <= 0;
+		end
+		else begin
+			// lectura: por dirección nueva o porque la CPU la está pidiendo
+			if((new_addr | (mem_rd & ~rd_hit & ~rd_cover)) & ~(mem_wr_stb & sel_ram)) begin
+				rq_v <= 1;
+				rq_a <= addr;
+			end
+
+			if(mem_wr_stb & sel_ram) begin
+				if(wq_v) ext_overflow <= 1;
+				wq_v  <= 1;
+				wq_a  <= addr;
+				wq_d  <= cpu_dout;
+				rd_v  <= 0;
+				if(busy & ~busy_wr) stale <= 1;
+			end
+
+			if(busy) begin
+				if(ext_ack) begin
+					busy <= 0;
+					if(~busy_wr & ~stale & ~(mem_wr_stb & sel_ram)) begin
+						rd_q <= ext_dout;
+						rd_a <= busy_a;
+						rd_v <= 1;
+					end
+				end
+			end
+			else if(ext_free & ~ext_rd & ~ext_wr) begin
+				stale <= 0;
+				if(wq_v) begin
+					ext_wr   <= 1;
+					ext_addr <= wq_a;
+					ext_din  <= wq_d;
+					busy     <= 1;
+					busy_wr  <= 1;
+					wq_v     <= 0;
+				end
+				else if(rq_v) begin
+					ext_rd   <= 1;
+					ext_addr <= rq_a;
+					busy_a   <= rq_a;
+					busy     <= 1;
+					busy_wr  <= 0;
+					rq_v     <= 0;
+				end
+			end
+		end
+	end
+
+	assign ram_q  = rd_q;
+	assign wait_n = ~(mem_rd & ~rd_hit);
+end
+endgenerate
 
 // RAM de atributos 4K x 1
 reg        attr[4096];

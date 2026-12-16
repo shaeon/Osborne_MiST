@@ -120,3 +120,20 @@ Pendiente: Nuevo Video (necesita monrom 1.51), IEEE-488.
   normal en la DE10-Nano), emu +3,95 ns; Osborne_ch96 22 % ALMs, peor setup
   +4,34 ns (HPS 100 MHz), emu +4,85 ns; sin holguras negativas de hold,
   recovery ni removal. Sin probar en la placa
+
+## RAM principal externa para las placas tipo MiST (16/12/2026)
+
+- osborne1 tiene el parámetro EXT_RAM. Con 0 (MiSTer, Chameleon96) todo
+  sigue igual: la RAM de 64 KB es block RAM, ahora dentro del bloque generate
+  int_ram. Con 1 la RAM va por el puerto ext_* (SDRAM en MiST, SiDi y
+  Calypso), el vídeo lee de una copia de F000-FFFF en block RAM y la CPU
+  espera con WAIT hasta tener el dato
+- La lectura se pide al cambiar la dirección del bus (principio de T1), no con
+  MREQ/RD, que el T80 activa al final de T1: así la CPU solo espera en un 2 %
+  de las lecturas en vez de en todas
+- Las escrituras van a una cola de una entrada; una escritura invalida el dato
+  leído por adelantado
+- sim/tb.cpp lee la RAM con ram_rd() y, compilado con -DEXT, sirve para la
+  simulación con SDRAM del repositorio shaeon/Osborne_MiST
+- El trabajo de las placas (top, proyectos, workflows) está en
+  shaeon/Osborne_MiST
